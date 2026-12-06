@@ -94,7 +94,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Última Luz">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 </head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="flash"></div><div id="lite"></div><div id="fade"></div>
 <div id="bars"><div style="top:0"></div><div style="bottom:0"></div></div><div id="sub"></div>
@@ -107,10 +107,12 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 <div id="btns"><button id="go"><b>▶</b>JUGAR</button><button data-p="mis"><b>I</b>MISIONES</button><button data-p="arc"><b>II</b>ARCHIVO</button><button data-p="hist"><b>III</b>HISTORIA</button><button data-p="ctl"><b>IV</b>CONTROLES</button><button data-p="best"><b>V</b>BESTIARIO</button><button data-p="set"><b>VI</b>AJUSTES</button></div>
 <p class="hint">Usa audífonos · Mejor en horizontal</p></div>
 <div id="side"><div class="sh">ARCHIVO DE LUCÍA</div><div id="thumbs"></div><div id="stt"></div></div>
+<button data-p="multi" id="mpb" style="position:absolute;left:50%;bottom:calc(10px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;background:#0a1420cc;border:1px solid #4a7aa8;color:#9fc4e8;border-radius:20px;padding:7px 16px;font:inherit;font-size:13px;letter-spacing:.2em;cursor:pointer;width:auto">👥 MULTIJUGADOR</button><div id="ver" style="position:absolute;left:8px;bottom:4px;font:10px monospace;opacity:.4;z-index:3">v3</div>
 <div id="pn" style="display:none"><div id="pc"></div><button id="back">◂ VOLVER</button></div></div>
 <div class="ov" id="end" style="display:none"><h1 id="et"></h1><p id="ep"></p><button onclick="location.reload()">OTRA VEZ</button></div>
 <div class="ov" id="rot"><p style="font-size:20px">Gira tu teléfono<br>a horizontal</p></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),R=Math.random;
 // ---------- MAPA: CASA ALDANA ----------
@@ -310,7 +312,7 @@ mlegs.forEach((l,i)=>{l.rotation.x=moving?Math.sin(w+i*Math.PI)*(run?.7:.35):Mat
 mon.position.set(C(12),0,C(9));
 // ---------- CUARTO DE LUCÍA (cinemática) ----------
 const CX=-25,CZ=20,room=new THREE.Group();room.position.set(CX,0,CZ);room.visible=false;scene.add(room);
-const rm=(w,h,x,y,z,ry,rx,tx)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshPhongMaterial({map:tx,shininess:3}));m.position.set(x,y,z);m.rotation.set(rx||0,ry||0,0);room.add(m);return m};
+const RS=[];const rm=(w,h,x,y,z,ry,rx,tx)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshPhongMaterial({map:tx,shininess:3}));m.position.set(x,y,z);m.rotation.set(rx||0,ry||0,0);RS.push(m);room.add(m);return m};
 rm(6,6,0,0,0,0,-Math.PI/2,tex('#6a5038',3,3));rm(6,6,0,2.9,0,0,Math.PI/2,tex('#4a443c',2,2));
 rm(6,2.9,0,1.45,-3,0,0,tex('#7d7a8a',2,1));rm(6,2.9,-3,1.45,0,Math.PI/2,0,tex('#6c6a78',2,1));rm(6,2.9,3,1.45,0,-Math.PI/2,0,tex('#6c6a78',2,1));rm(6,2.9,0,1.45,3,Math.PI,0,tex('#6c6a78',2,1));
 const wnd=new THREE.Mesh(new THREE.PlaneGeometry(1,1.2),new THREE.MeshBasicMaterial({color:0x4a5878}));wnd.position.set(2.97,1.6,-.6);wnd.rotation.y=-Math.PI/2;room.add(wnd);
@@ -500,9 +502,25 @@ if(i==4){L([[255,22],[345,232],[165,232],[255,22]],7,'#d9ccba');E(255,192,46,26,
 if(i==5){E(255,140,98,102,'#2a1a3a',ink);E(255,140,58,50,'#c8a0ff',ink);E(255,140,20,40,'#0a0a14')}
 if(i==6){L([[185,95],[160,8],[228,72]],6,ac);L([[325,95],[350,8],[282,72]],6,ac);E(255,145,92,92,'#e0775a',ink);L([[200,122],[240,142]],9);L([[310,122],[270,142]],9);L([[200,192],[228,172],[255,196],[282,172],[310,192]],5,'#300505')}
 g.fillStyle='#a01818';g.font='bold 34px Georgia';g.textAlign='center';g.fillText('para '+(WLD[i]?WLD[i].r:'Rosa'),256,712)}
+let CPR=[],CAND0=null;
+// em: cómo aparece el monstruo en la cinemática (wall = sale de la pared, rise = sube del suelo, drop = baja del techo)
+const CV=[{em:'rise',sx:1.2,sz:-1.9,lamp:0xffd890,win:0xc8a860},{em:'drop',sx:.3,sz:-1.9,lamp:0xdce8ff,win:0xaac8ff},{em:'wall'},{em:'rise',sx:1,sz:-1.9,lamp:0xb8ffd8,win:0x2a4a3a},{em:'wall',lamp:0xffc070,win:0x7a6a40},{em:'drop',sx:-1.3,sz:-1.9,sleep:1,lamp:0xc8a0ff,win:0x3a2060},{em:'rise',sx:-.2,sz:-1.9,lamp:0xff7040,win:0x802010}];
+function cineProps(i,V){CPR.forEach(o=>room.remove(o));CPR=[];
+const P=(g,c,x,y,z,rx)=>{const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));m.position.set(x,y,z);if(rx)m.rotation.x=rx;room.add(m);CPR.push(m);return m},G=THREE,fh=-Math.PI/2;
+if(i==0)[0xa04030,0x3a5a8a,0xd0b060].forEach((c,k)=>P(new G.BoxGeometry(.5-k*.08,.09,.38),c,V.sx+.1*(k%2),.05+k*.09,V.sz+.1));
+if(i==1)for(let k=0;k<16;k++){const f=P(new G.PlaneGeometry(.14,.05),0xf4f0ea,(R()-.5)*4.6,.012+k*.0004,(R()-.5)*4.6,fh);f.rotation.z=R()*6}
+if(i==3)[.5,.8,1.1].forEach(r=>P(new G.TorusGeometry(r,.015,6,28),0xc01818,V.sx,.02,V.sz,fh));
+if(i==4)P(new G.BoxGeometry(.18,.24,.18),0xffc060,1.7,.14,.4);
+if(i==5)P(new G.CircleGeometry(.9,24),0x120820,V.sx,.012,V.sz,fh);
+if(i==6)for(let k=0;k<9;k++){const a=k/9*6.28,rr=2.3+R()*.5;P(new G.CylinderGeometry(.1,.16,2.9,7),0x0c0806,Math.cos(a)*rr,1.45,Math.sin(a)*rr)}
+if(i==6){P(new G.CircleGeometry(.8,20),0x7a1808,V.sx,.012,V.sz,fh);for(let k=0;k<7;k++)P(new G.ConeGeometry(.08,.35+R()*.3,5),0xff5018,V.sx+(R()-.5)*1.1,.18,V.sz+(R()-.5)*1.1)}}
+{const _ec=endCine;endCine=function(){if(CAND0!=null)candle.color.setHex(CAND0);return _ec()}}
 function startCine(){resetMon();{const gx=mfull.getContext('2d');if(DIFI==2)drawGaraba(gx);else drawMonster(gx,DIFI);mp=-1;drawMural(0)}hstn.forEach(m=>m.material.opacity=0);cine=true;cT=0;bInit=false;mp=-1;fl.intensity=0;room.visible=true;baseFog=.055;baseAmb=.5;scene.fog.density=baseFog;amb.intensity=baseAmb;lampK=2.4;
 candle.position.set(CX-1.8,2.0,CZ-1.2);cm.visible=false;exl.color.set(SKL[DIFI]);exl.position.set(CX+.3,1.3,CZ-2.4);exl.intensity=0;
-clipP.normal.set(0,0,1);clipP.constant=-(CZ-3+.01);mon.visible=true;ml.intensity=0;mon.position.set(CX+.3,.9,CZ-5.9);mon.rotation.set(1.25,0,0);luc.visible=true;brs.visible=true;
+clipP.normal.set(0,0,1);clipP.constant=-(CZ-3+.01);
+{const V=CV[DIFI]||CV[2];RS.forEach((m,i)=>{if(!m.userData.o){m.userData.o=m.material.map;m.userData.c=m.material.color.getHex()}const L=LOC[DIFI];if(L){m.material.map=texK(i==0?L.f:i==1?L.c:L.w,i<2?3:2,i<2?3:1);m.material.color.setHex(0xffffff)}else{m.material.map=m.userData.o;m.material.color.setHex(m.userData.c)}m.material.needsUpdate=true});if(CAND0==null)CAND0=candle.color.getHex();qEnd.forEach((q,i)=>q.copy(marms[i].quaternion));
+if(V.lamp!=null)candle.color.setHex(V.lamp);else if(CAND0!=null)candle.color.setHex(CAND0);wnd.material.color.setHex(V.win||0x4a5878);cineProps(DIFI,V);
+if(V.em=='rise'){clipP.normal.set(0,1,0);clipP.constant=0;exl.position.set(CX+V.sx,.5,CZ+V.sz)}else if(V.em=='drop'){clipP.normal.set(0,-1,0);clipP.constant=2.9;exl.position.set(CX+V.sx,2.4,CZ+V.sz)}}mon.visible=true;ml.intensity=0;mon.position.set(CX+.3,.9,CZ-5.9);mon.rotation.set(1.25,0,0);luc.visible=true;brs.visible=true;
 $('bars').style.display='block';$('skip').style.display='block';const f=$('fade');f.style.display='block';f.style.transition='none';f.style.opacity=1;
 evs=[[.3,say('Hace cuatro días.')],[2.2,()=>{f.style.transition='opacity 1.6s';f.style.opacity=0}],
 [3.2,say(STY()[0])],[7,say(STY()[1])],
@@ -530,7 +548,7 @@ const fingers=(i,fl)=>mfin[i].forEach(([f,f2])=>{f.rotation.x=.15-fl*.45;f2.rota
 const HP=[[[15.1,16.7,[-.55,1.4,-.5],[-.55,1.4,.08],0],[17.9,18.9,[-.55,1.4,.08],[-.08,.12,1.1],.35],[20,21,[-.08,.12,1.1],[-.06,.12,1.9],.3]],
 [[13.7,15.3,[1.15,1.4,-.5],[1.15,1.4,.08],0],[17.3,18.3,[1.15,1.4,.08],[.7,.12,1.1],.35],[19.5,20.5,[.7,.12,1.1],[.72,.12,1.85],.3]]];
 function hpos(i,tt,o){let p=HP[i][0][2];for(const [a,b,f,g,ar] of HP[i]){if(tt>=b)p=g;else if(tt>=a){const k=sm(a,b,tt);return o.set(f[0]+(g[0]-f[0])*k,f[1]+(g[1]-f[1])*k+ar*Math.sin(Math.PI*k),f[2]+(g[2]-f[2])*k)}else break}return o.set(p[0],p[1],p[2])}
-function cineA(tt,dt){
+function cineA(tt,dt){const V=CV[DIFI]||CV[2],ALT=V.em!=='wall';
 const p=Math.max(0,Math.min(1,(tt-1.6)/9));if(Math.abs(p-mp)>.01||(p===1&&mp!==1)){mp=p;drawMural(p)}
 // Lucía pinta
 const k=1-sm(11,12.5,tt),yb=Math.max(.6,Math.min(2.05,2.3-p*2.1)),bxx=.3+.32*Math.sin(tt*4.5)*k,byy=yb*k+.7*(1-k);
@@ -541,7 +559,7 @@ const bk=sm(19.5,24,tt);const dn=sm(.5,.68,bk);luc.position.set(-.5-.8*bk,.45*(1
 if(tt>22)brs.visible=false;
 const sc=sm(23,23.6,tt);mouthL.scale.set(1+sc*.8,.4+sc*2.2,1);laL.rotation.x=-1.4*sc;lel.rotation.x=-.12-.7*sc;luc.rotation.z=Math.sin(tt*40)*.02*sc;
 // papel, portal y luces
-const po=sm(12.8,14.2,tt);portalM.material.opacity=po;portalM.scale.set(1+Math.sin(tt*6)*.02,1,1);
+const po=sm(12.8,14.2,tt);portalM.material.opacity=ALT?0:po;portalM.scale.set(1+Math.sin(tt*6)*.02,1,1);
 exl.intensity=(.6+.4*Math.sin(tt*7))*2.2*po;
 lampK=(tt>13&&tt<17.5)||(tt>26&&tt<27.2)?(R()<.4?.15:2.4):2.4;
 // el Garabato sale de la pared: una mano, luego la otra, cabeza, torso y al final las piernas
@@ -551,17 +569,18 @@ if(tt>=13.4&&tt<22){x+=Math.sin(tt*2.1)*.015*pu*(1-pv)}
 if(tt>22){const s=sm(22,24.2,tt);th=1.4*(1-s);y=.15*(1-s);z=wz+.45+.1*s}
 if(tt>23.5){const lx=luc.position.x,lz=luc.position.z,mx=x-CX,mz=z-CZ;yw=Math.atan2(lx-mx,lz-mz)*sm(23.5,25,tt)}
 if(tt>25){const m2=sm(25,27.1,tt);x=CX+.3-1.0*m2;z=wz+.55+.2*m2}
+if(ALT){const a=sm(16.8,19.6,tt),e=sm(22.2,25.4,tt);x=lr(CX+V.sx,CX-.7,e);z=lr(CZ+V.sz,wz+.75,e);y=V.em=='rise'?lr(-1.95,0,a):lr(2.9,0,a);th=0;if(V.sleep){luc.position.set(-2.3,.52,.95);luc.rotation.set(-Math.PI/2,0,0)}}
 mon.position.set(x,y,z);mon.rotation.set(th,yw,0);
 mhead.rotation.x=-th*.85;mhead.rotation.y=Math.sin(tt*.9)*.12;mhead.rotation.z=Math.sin(tt*.8)*.08+Math.pow(Math.max(0,Math.sin(tt*2.3)),18)*.25*(tt<22?1:0);
 mbody.position.y=0;mbody.rotation.z=Math.sin(tt*.8)*.025;
 mon.updateMatrixWorld(true);
 [0,1].forEach(i=>{
- if(tt<22){hpos(i,tt,hT);armIK(i,CX+hT.x,hT.y,wz+hT.z);qEnd[i].copy(marms[i].quaternion);
+ if(tt<22&&!ALT){hpos(i,tt,hT);armIK(i,CX+hT.x,hT.y,wz+hT.z);qEnd[i].copy(marms[i].quaternion);
   const gp=1-sm(.12,.32,hT.y),fl=(.35+.35*Math.sin(tt*8+i*2))*(1-gp)+gp;fingers(i,fl)}
  else{const s=sm(22,24.2,tt),a=marms[i];eu.set(tt>25?-1.25:lr(-2.2,-1.2,s),0,a.userData.bz+Math.sin(tt*9+i*2)*.05);qE.setFromEuler(eu);a.quaternion.copy(qEnd[i]).slerp(qE,s);
   mels[i].rotation.set(lr(-phEnd[i],-.25,s),0,0);fingers(i,1-s)}});
 mlegs.forEach((l,i)=>l.rotation.x=tt>25?Math.sin(tt*5+i*Math.PI)*.35:(tt<22?Math.sin(tt*2.2+i*2.5)*.12*sm(19.4,21,tt):0));
-hstn[1].material.opacity=sm(13.4,14.3,tt)*(1-sm(19,20,tt));hstn[0].material.opacity=sm(14.8,15.7,tt)*(1-sm(19.5,20.5,tt));
+hstn[1].material.opacity=(ALT?0:1)*sm(13.4,14.3,tt)*(1-sm(19,20,tt));hstn[0].material.opacity=(ALT?0:1)*sm(14.8,15.7,tt)*(1-sm(19.5,20.5,tt));
 ml.intensity=tt>21?.5:(tt>14?.25:0);
 // cámara
 let cx,cy,cz,lx,ly,lz;
@@ -618,7 +637,7 @@ const H0=PN.hist;
 PN.hist=()=>'<h2>HISTORIAS</h2><p style="opacity:.6">Toca una casa para leer su historia.</p>'+DN.map((n,i)=>{const w=WLD[i];const b=w?`<p>${w.t}</p><p>Esa noche desapareció. Su última llamada vino de la Casa ${w.h}. Tú eres Edwin. Vas a entrar.</p>`:H0().replace(/^<h2>[^<]*<\/h2>/,'');return `<details style="margin:6px 0"><summary style="cursor:pointer;letter-spacing:.12em;color:${hx(i)}">CASA ${(w?w.h:'Aldana').toUpperCase()} · ${n}</summary>${b}</details>`}).join('');
 const show=p=>{$('mn').style.display=p?'none':'block';$('pn').style.display=p?'block':'none';$('side').style.display=p?'none':'block';if(!p){renderSide();return}$('pc').innerHTML=PN[p]();$('pn').style.maxWidth=p=='dif'?'920px':'';
 if(p=='set'){$('sv').value=vol;$('ss').value=sens;$('sv').oninput=e=>{vol=+e.target.value;if(M)M.gain.value=vol};$('ss').oninput=e=>sens=+e.target.value;$('rst').onclick=()=>{SV={found:[0,0,0,0],wins:0,seen:0};save();$('rst').textContent='PROGRESO BORRADO'}}
-if(p=='dif')document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>begin(+b.dataset.d,$('skc')&&$('skc').checked))};
+if(p=='multi')MP.ui();if(p=='dif')document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>begin(+b.dataset.d,$('skc')&&$('skc').checked))};
 document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>show(b.dataset.p));$('back').onclick=()=>show(0);$('go').onclick=()=>show('dif');
 $('start').addEventListener('pointerdown',()=>{if(!A){initAudio();M.gain.value=vol;lullaby()}});
 // ---------- AMBIENTE DEL MENÚ ----------
@@ -635,13 +654,13 @@ document.querySelectorAll('#btns button,#back').forEach(b=>b.addEventListener('p
 setInterval(()=>{if(menu&&A)lullaby()},15000);
 
 const STO=[
-['Lucía encontró un cuento sin final en el ático de mamá.','Un rey de papel pedía, página tras página, que alguien lo leyera hasta el final.','«Solo falta la última hoja, Edwin… le prometí terminarlo».','Esa noche, las páginas empezaron a pasar solas.','Un rey salió del libro, con la corona torcida.','«¿Eres el del cuento…?»'],
-['Lucía halló una nota de mamá: «Dibuja algo que te cuide».','Dibujó un ángel de un solo ojo para que vigilara su sueño.','«Ya casi, Edwin… no quiero dormir sola».','Esa noche, el techo se llenó de plumas.','Algo brillante bajó del dibujo.','«¿Vienes a cuidarme…?»'],
+['Lucía encontró un cuento sin final en el ático de mamá.','Un rey de papel pedía, página tras página, que alguien lo leyera hasta el final.','«Solo falta la última hoja, Edwin… le prometí terminarlo».','Esa noche, en la vieja librería, las páginas empezaron a pasar solas.','Un rey salió del libro, con la corona torcida.','«¿Eres el del cuento…?»'],
+['Lucía halló una nota de mamá: «Dibuja algo que te cuide».','Dibujó un ángel de un solo ojo para que vigilara su sueño.','«Ya casi, Edwin… no quiero dormir sola».','Esa noche, en la capilla, el techo se llenó de plumas.','Algo brillante bajó del techo.','«¿Vienes a cuidarme…?»'],
 ['Lucía encontró un cuaderno viejo en el ático de mamá.','Todas las páginas tenían el mismo dibujo. Ella quiso copiarlo en la pared de su cuarto.','«Ya casi, Edwin… él me pidió que lo terminara».','Esa noche… la pared respiró.','Algo salió del dibujo.','«¿Quién eres…?»'],
-['Lucía oía cosas en las paredes desde que mamá se fue.','Dibujó una oreja enorme para que alguien, por fin, la escuchara.','«Ya casi, Edwin… dice que oye todo lo que callo».','Esa noche, hasta tu respiración sonó demasiado fuerte.','Algo escuchó desde dentro del dibujo.','«¿Me oyes…?»'],
-['Lucía quería huir de casa y dibujó a un viajero con mochila y farol.','Un caminante sin rostro, hecho de retazos, para que la guiara lejos.','«Ya casi, Edwin… dice que conoce el camino».','Esa noche, un farol se encendió dentro de la pared.','Algo salió del dibujo, buscando a quién guiar.','«¿Adónde me llevas…?»'],
-['Lucía tenía pesadillas y las dibujó una por una para sacarlas de su cabeza.','Pero todas eran la misma, con un ojo morado que no parpadeaba.','«Ya casi, Edwin… no se va si dejo de dibujarla».','Esa noche, la pared se volvió oscura y se movió.','La sombra salió del dibujo, estirando los brazos.','«¿Eres mi pesadilla…?»'],
-['Lucía se enojó con todo y dibujó su rabia con lápiz rojo.','Apretó tanto que rompió el papel. Detrás había un cuarto de ceniza.','«Ya casi, Edwin… es lo único que me escucha».','Esa noche, la pared ardió sin quemarse.','Algo con cuernos salió de entre las llamas.','«¿Qué hice…?»']];
+['Lucía oía cosas en las paredes desde que mamá se fue.','Dibujó una oreja enorme para que alguien, por fin, la escuchara.','«Ya casi, Edwin… dice que oye todo lo que callo».','Esa noche, en el cuarto acolchado, hasta tu respiración sonó demasiado fuerte.','Algo escuchó desde debajo del suelo.','«¿Me oyes…?»'],
+['Lucía quería huir de casa y dibujó a un viajero con mochila y farol.','Un caminante sin rostro, hecho de retazos, para que la guiara lejos.','«Ya casi, Edwin… dice que conoce el camino».','Esa noche, la casa inundada crujió y un farol se encendió dentro de la pared.','Algo salió del dibujo, buscando a quién guiar.','«¿Adónde me llevas…?»'],
+['Lucía tenía pesadillas y las dibujó una por una para sacarlas de su cabeza.','Pero todas eran la misma, con un ojo morado que no parpadeaba.','«Ya casi, Edwin… no se va si dejo de dibujarla».','Esa noche, mientras dormía, el techo se volvió oscuro y se movió.','La sombra bajó del techo, estirando los brazos.','«¿Eres mi pesadilla…?»'],
+['Lucía se enojó con todo y dibujó su rabia con lápiz rojo.','Apretó tanto que rompió el papel. Detrás había un bosque quemado.','«Ya casi, Edwin… es lo único que me escucha».','Esa noche, el bosque ardió sin quemarse.','Algo con cuernos salió de entre las llamas.','«¿Qué hice…?»']];
 const SKL=[0xffd9a0,0xffe27a,0xff2010,0xff3030,0xffb060,0x9a40ff,0xff2010];
 let DIFI=2,skA=[];const STY=()=>STO[DIFI];
 function skinAnim(){const t=performance.now()/1000;for(const f of skA)f(t)}
@@ -721,7 +740,30 @@ pr(){const vm=L2(0x1a0f26,0x1a0830),cv=new THREE.CatmullRomCurve3([new THREE.Vec
 6:{sky:0x240804,gnd:0x2a0e08,wall:0x3a1a14,roof:0x1a0806,win:0xff4010,hh:1,tx:w=>`Eres Edwin. Tu hija ${w.g} cruzó hacia la casa de enfrente, que arde sin quemarse.`,
 pr(){const fm=L2(0xff5010,0xff3000);for(let k=0;k<8;k++){const o=pc(new THREE.ConeGeometry(.5,1.8,5),fm,322+k*3.4,.9,-5.8);PA.push(t=>o.scale.set(1,.7+Math.abs(Math.sin(t*6+k*2))*.9,1))}}}};
 const THM={0:[0xd8b88a,0x8a6a4a,0x6a5038,0x1a1208,0x4a3a28],1:[0xcfc8b8,0x9a9088,0x8a8478,0x14130c,0x4a4838],3:[0x9a8888,0x5a4a4a,0x4a3a3a,0x1a0808,0x3a2428],4:[0x7a8a78,0x4a4a3a,0x3a3f38,0x0a1410,0x24303a],5:[0x7a6a9a,0x30244a,0x241a38,0x0e0818,0x30204a],6:[0x8a4a3a,0x3a1810,0x2a1008,0x1a0604,0x4a1a14]};
-function applyTheme(d){const t=THM[d];if(!t)return;const c=new THREE.Color();walls.forEach(([x,y],i)=>{c.set(t[0]).multiplyScalar(x<8?1.1:x<16?.9:1);wm.setColorAt(i,c)});wm.instanceColor.needsUpdate=true;fp.material.color.set(t[1]);cp.material.color.set(t[2])}
+function texK(k,rx,ry){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),r=a=>R()*a,F=(col,a,b,w,h)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
+const B={books:'#2a1a10',wood:'#6a4a2a',stone:'#7a7670',tile:'#c8c4b8',quilt:'#2c4a4a',carpet:'#4a1a1a',wet:'#6a7a74',dream:'#2a1a4a',dreamf:'#140a26',stars:'#05030c',bark:'#1a1210',ash:'#2a2624',sky:'#4a1208'};F(B[k],0,0,128,128);
+if(k=='books'){for(let i=0;i<14;i++){x.fillStyle=`hsl(${r(360)|0},${(30+r(30))|0}%,${(18+r(22))|0}%)`;x.fillRect(i*9+1,r(6),8,128)}F('#1a0e06',0,40,128,4);F('#1a0e06',0,84,128,4)}
+if(k=='wood')for(let i=0;i<8;i++){F('rgba(0,0,0,.4)',0,i*16,128,2);for(let j=0;j<6;j++)F('rgba(40,20,5,.25)',r(128),i*16+r(14),10+r(30),1)}
+if(k=='stone')for(let j=0;j<4;j++){F('rgba(0,0,0,.45)',0,j*32,128,2);for(let i=0;i<3;i++)F('rgba(0,0,0,.45)',(i*48+(j%2)*24)%128,j*32,2,32)}
+if(k=='tile')for(let i=0;i<4;i++)for(let j=0;j<4;j++)if((i+j)%2)F('#4a463e',i*32,j*32,32,32);
+if(k=='quilt'){x.strokeStyle='rgba(255,255,255,.14)';x.lineWidth=2;for(let i=-4;i<8;i++){x.beginPath();x.moveTo(i*32,0);x.lineTo(i*32+128,128);x.moveTo(i*32+128,0);x.lineTo(i*32,128);x.stroke()}for(let i=0;i<4;i++)for(let j=0;j<4;j++){x.fillStyle='#16282a';x.beginPath();x.arc(i*32+16,j*32+16,3,0,7);x.fill()}}
+if(k=='carpet')for(let i=0;i<500;i++)F(`rgba(${r(255)|0},40,40,.08)`,r(128),r(128),2,2);
+if(k=='wet'){F('#3a4a48',0,70,128,58);for(let i=0;i<8;i++){x.fillStyle='rgba(30,60,30,.35)';x.beginPath();x.arc(r(128),r(128),6+r(14),0,7);x.fill()}F('rgba(20,30,30,.5)',0,68,128,3)}
+if(k=='dream'||k=='dreamf'){x.strokeStyle='rgba(200,160,255,.22)';x.lineWidth=2;for(let i=0;i<6;i++){x.beginPath();x.arc(r(128),r(128),10+r(40),0,r(6)+1);x.stroke()}if(k=='dream'){x.fillStyle='rgba(180,120,255,.6)';x.beginPath();x.ellipse(64,60,16,9,0,0,7);x.fill();x.fillStyle='#05030c';x.beginPath();x.arc(64,60,4,0,7);x.fill()}}
+if(k=='stars')for(let i=0;i<40;i++)F('rgba(220,200,255,.7)',r(128),r(128),1,1);
+if(k=='bark'){for(let i=0;i<24;i++)F(`rgba(0,0,0,${.2+r(.4)})`,r(128),0,1+r(4),128);for(let i=0;i<10;i++)F(`rgba(255,${(60+r(60))|0},10,${.5+r(.4)})`,r(128),r(100),1+r(2),8+r(26))}
+if(k=='ash'){for(let i=0;i<30;i++)F('#ff6a20',r(128),r(128),1+r(2),1+r(2));for(let i=0;i<14;i++)F('rgba(0,0,0,.4)',r(128),r(128),10+r(20),3)}
+if(k=='sky')for(let i=0;i<12;i++){x.fillStyle=`rgba(${(10+r(30))|0},6,4,.5)`;x.beginPath();x.arc(r(128),r(128),14+r(30),0,7);x.fill()}
+for(let i=0;i<500;i++)F(`rgba(0,0,0,${r(.25)})`,r(128),r(128),1+r(2),1+r(2));
+const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);return t}
+// lugar de cada historia: w=paredes, f=suelo, c=techo
+const LOC={0:{w:'books',f:'wood',c:'wood'},1:{w:'stone',f:'tile',c:'stone'},3:{w:'quilt',f:'carpet',c:'quilt'},4:{w:'wet',f:'wet',c:'wet'},5:{w:'dream',f:'dreamf',c:'stars'},6:{w:'bark',f:'ash',c:'sky'}};
+let ORG=null;
+function applyTheme(d){const t=THM[d],L=LOC[d],c=new THREE.Color();if(!ORG)ORG={w:wallM.map,f:fp.material.map,c:cp.material.map};
+if(L){wallM.map=texK(L.w,1,1);fp.material.map=texK(L.f,W*1.5,H*1.5);cp.material.map=texK(L.c,W*1.5,H*1.5);fp.material.color.set(0xffffff);cp.material.color.set(0xffffff)}else{wallM.map=ORG.w;fp.material.map=ORG.f;cp.material.map=ORG.c;fp.material.color.set(0xffffff);cp.material.color.set(0xffffff)}
+[wallM,fp.material,cp.material].forEach(m=>m.needsUpdate=true);
+if(!t){if(wm.instanceColor){walls.forEach((_,i)=>wm.setColorAt(i,c.set(0xffffff)));wm.instanceColor.needsUpdate=true}return}
+walls.forEach(([x,y],i)=>{c.set(L?0xffffff:t[0]).multiplyScalar(x<8?1.1:x<16?.9:1);wm.setColorAt(i,c)});wm.instanceColor.needsUpdate=true;if(!L){fp.material.color.set(t[1]);cp.material.color.set(t[2])}}
 const NT={
 0:[['PÁGINA I — Un rey de papel con corona torcida lee un libro vacío. Al pie: «Léeme hasta el final».','Clara quiso oírlo todo antes de dormir. El rey nunca llegó a la última hoja.'],['PÁGINA II — Una librería en llamas. Olmedo escribe sin parar mientras las letras le suben por los brazos.','Olmedo prefirió terminar el cuento antes que salir. Las letras lo borraron a él.'],['PÁGINA III — Niños en círculo escuchando. Uno tiene los ojos tachados con tinta.','Mía fue la última lectora. Si no termina el cuento, el rey buscará otra.'],['PÁGINA IV — Mía dormida y el rey inclinado sobre ella, pasando una hoja en blanco.','La última página está en blanco a propósito: quien la llene ocupa el lugar del rey.']],
 1:[['PLUMA I — Un ángel de un solo ojo sobre una cuna. Al pie: «Que no se la lleven».','Marta pidió que alguien velara a Noa. El ojo nunca parpadeó.'],['PLUMA II — Fieles de rodillas con los ojos cerrados, bajo un halo enorme.','El pueblo rezaba cada noche. El serafín aprendió que rezar es ofrecer.'],['PLUMA III — Sofía copiando una plegaria con letra temblorosa.','Sofía pidió compañía. El serafín entendió que pedía quedarse.'],['PLUMA IV — Sofía dormida y el serafín arrodillado, con el halo sobre su cabeza.','No quiere hacerle daño. Quiere que nadie vuelva a estar sola… aquí.']],
@@ -746,7 +788,40 @@ setTimeout(()=>{$('et').textContent='EL GARABATO TE TIENE';$('ep').textContent='
 function win(){won=true;SV.wins++;save();tone(440,'sine',3,.25,880);$('rit').style.display='none';setTimeout(()=>{$('et').style.color='#8fd8a8';$('et').textContent='ESCAPASTE';$('ep').textContent=WTX[DIFI]||'En el porche, Lucía te espera dormida. Al abrazarte susurra: «Rosa dijo que ahora tú también eres su hermano». Detrás de ti, en la ventana de la capilla, una niña de blanco te saluda… y en la pared del porche hay un dibujo nuevo y aún húmedo: tú, de la mano del Garabato.';$('end').style.display='flex'},1200)}
 // ---------- BUCLE ----------
 const wd=new THREE.Vector3();
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000||0);last=now;
+// ---------- MULTIJUGADOR COOPERATIVO (P2P con PeerJS, 2 jugadores) ----------
+const ALLI=()=>MP._a||(MP._a=draws.concat(beacs,cands,[key],bats,bots));
+const MP={on:false,h:false,pk:null,cn:null,g:{x:0,z:0,y:0,h:-1,d:0,t:0},m:null,acc:0,rx:0,av:null,id:'',_a:null,
+say(t,c){const e=$('mps');if(e){e.textContent=t;e.style.color=c||''}},
+ui(){const b=$('mpg');if(!b)return;b.style.display=this.on&&this.h?'block':'none';if(this.on&&this.h)this.say('Compañero conectado. Elige la historia y juega.','#8fd8a8');else if(this.on)this.say('Conectado. Espera a que el anfitrión elija la historia.','#8fd8a8');else if(this.id)this.say('Sala creada. Código: '+this.id+' · Esperando compañero…')},
+send(o){try{this.cn&&this.cn.open&&this.cn.send(o)}catch(e){}},
+ok(){if(typeof Peer==='undefined'){this.say('Necesitas internet para jugar en línea.','#e06060');return false}return true},
+destroy(){try{this.pk&&this.pk.destroy()}catch(e){}this.pk=this.cn=null;this.on=false;this.id='';this.g.t=0},
+setup(c){this.cn=c;c.on('open',()=>{this.on=true;this.ui();toast('Compañero conectado.',2500)});c.on('data',d=>this.recv(d));const bye=()=>{if(!this.on)return;this.on=false;this.cn=null;this.g.t=0;if(this.av)this.av.visible=false;toast('Tu compañero se desconectó.',3500);this.ui()};c.on('close',bye);c.on('error',bye)},
+host(){if(!this.ok())return;this.destroy();this.h=true;const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let id='';for(let i=0;i<4;i++)id+=A[Math.random()*A.length|0];const p=this.pk=new Peer('ultimaluz-'+id);p.on('open',()=>{this.id=id;this.ui()});p.on('connection',c=>{if(this.on){c.close();return}this.setup(c)});p.on('error',e=>{if(e.type=='unavailable-id')this.host();else this.say('Error de conexión. Intenta de nuevo.','#e06060')});this.say('Creando sala…')},
+join(){const code=(($('mpc')||{}).value||'').trim().toUpperCase();if(code.length<4){this.say('Escribe el código de 4 letras.','#e06060');return}if(!this.ok())return;this.destroy();this.h=false;const p=this.pk=new Peer();p.on('open',()=>{this.say('Conectando…');this.setup(p.connect('ultimaluz-'+code,{reliable:true}))});p.on('error',e=>this.say(e.type=='peer-unavailable'?'No existe esa sala. Revisa el código.':'Error de conexión. Intenta de nuevo.','#e06060'))},
+tg(){const g=this.g;return this.on&&this.h&&g.t&&!g.d&&g.h<0&&(hid>=0||Math.hypot(mon.position.x-g.x,mon.position.z-g.z)<Math.hypot(mon.position.x-px,mon.position.z-pz))},
+caught(){this.g.d=1;this.send({t:'sc'});toast('Tu compañero cayó…',3000)},
+recv(d){const t=d.t;
+if(t=='p'){const g=this.g;g.x=d.x;g.z=d.z;g.y=d.y;g.h=d.h?1:-1;g.d=d.d;g.t=1}
+else if(t=='m'&&!this.h)this.m=d;
+else if(t=='tk'){const o=ALLI()[d.i];if(o&&o.visible){this.rx=1;take(o);this.rx=0}}
+else if(t=='mi'){this.rx=1;setMis(d.i);this.rx=0}
+else if(t=='st'&&menu)begin(d.d,true);
+else if(t=='sc'&&started&&!dead){this.rx=1;scare();this.rx=0}
+else if(t=='w'&&!won){this.rx=1;win();this.rx=0}},
+mkav(){const a=this.av=new THREE.Group(),M=c=>new THREE.MeshBasicMaterial({color:c});const b=new THREE.Mesh(new THREE.CylinderGeometry(.2,.24,1.1,10),M(0x6fa0d8));b.position.y=.7;const h=new THREE.Mesh(new THREE.SphereGeometry(.17,10,8),M(0xe8e0d4));h.position.y=1.45;const l=new THREE.Mesh(new THREE.SphereGeometry(.07,8,6),M(0xffd890));l.position.set(.28,1.0,-.25);a.add(b,h,l);a.visible=false;scene.add(a);a.position.set(this.g.x,0,this.g.z)},
+tick(dt){if(!this.on||menu||!started)return;
+this.acc+=dt;if(this.acc>.1){this.acc=0;this.send({t:'p',x:px,z:pz,y:yaw,h:hid>=0?1:0,d:dead?1:0});if(this.h)this.send({t:'m',x:mon.position.x,z:mon.position.z,r:mon.rotation.y})}
+const g=this.g;if(g.t){if(!this.av)this.mkav();const a=this.av,k=Math.min(1,dt*10);a.visible=g.h<0&&!g.d;a.position.x+=(g.x-a.position.x)*k;a.position.z+=(g.z-a.position.z)*k;a.rotation.y=g.y+Math.PI}
+if(!this.h&&this.m){const k=Math.min(1,dt*12);mon.position.x+=(this.m.x-mon.position.x)*k;mon.position.z+=(this.m.z-mon.position.z)*k;mon.rotation.y=this.m.r}}};
+{const _b=begin,_t=take,_m=setMis,_w=win,_s=scare;
+begin=function(d,sk){if(MP.on&&MP.h)MP.send({t:'st',d});return _b(d,MP.on?true:sk)};
+take=function(o){if(MP.on&&!MP.rx){const i=ALLI().indexOf(o);if(i>=0)MP.send({t:'tk',i})}return _t(o)};
+setMis=function(i){const r=_m(i);if(MP.on&&!MP.rx)MP.send({t:'mi',i});return r};
+win=function(){if(MP.on&&!MP.rx)MP.send({t:'w'});return _w()};
+scare=function(){if(MP.on&&MP.h&&!MP.rx)MP.send({t:'sc'});return _s()}}
+PN.multi=()=>'<h2>MULTIJUGADOR</h2><p style="opacity:.65">Cooperativo para 2: misma casa, mismo monstruo, misiones compartidas. Los dos necesitan internet.</p><button class="sc" style="--c:#4a7aa8;margin:8px 0" onclick="MP.host()"><b>CREAR SALA</b><br><small style="opacity:.6">Te da un código para tu amigo</small></button><div style="display:flex;gap:8px;margin:8px 0"><input id="mpc" maxlength="4" placeholder="CÓDIGO" autocapitalize="characters" style="flex:1;min-width:0;background:#0008;border:1px solid #3a1014;color:#fff;font:inherit;letter-spacing:.3em;text-align:center;text-transform:uppercase;padding:10px"><button class="sc" style="--c:#4a7aa8;width:auto;margin:0" onclick="MP.join()"><b>UNIRME</b></button></div><p id="mps" style="min-height:1.4em"></p><button id="mpg" class="sc" style="--c:#8fd8a8;display:none" onclick="show(\'dif\')"><b>ELEGIR HISTORIA Y JUGAR ▸</b></button>';
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000||0);last=now;MP.tick(dt);
 skinAnim();candle.intensity=(.9+Math.sin(now*.013)*.15+R()*.1)*lampK;
 if(menu){mT+=dt;cam.position.set(C(12)+Math.sin(mT*.2)*1.2,1.5+Math.sin(mT*.8)*.03,C(14)-Math.sin(mT*.1)*2);cam.rotation.set(-.02,.3+Math.sin(mT*.15)*.08,0);if(mT>mL){mL=mT+6+R()*8;lightning();mDist=mDist<=4.6?15:mDist-2.3;if(mDist<=4.6&&A)tone(60,'sine',1.2,.5,30)}
 mon.position.set(C(12),0,C(14)-mDist);mon.rotation.set(0,Math.sin(mT*.2)*.08,0);monAnim(mT,false,false)}
@@ -758,7 +833,8 @@ WM.emissiveIntensity=.5+R()*.8;PA.forEach(f=>f(t));ob.rotation.y+=dt*.3;
 cam.position.set(px,1.6+Math.sin(t*(l>.05?7:.8))*(l>.05?.03:.012),pz);cam.rotation.set(pitch,yaw,0);
 if(!entering&&pz<-6.6&&Math.abs(px-343)<1.7)enterH()}
 else if(started&&!won){t+=dt;
-const mdx=mon.position.x-px,mdz=mon.position.z-pz,md=Math.hypot(mdx,mdz);
+const TG=MP.tg(),TX=TG?MP.g.x:px,TZ=TG?MP.g.z:pz,TH=TG?-1:hid;
+const mdx=mon.position.x-TX,mdz=mon.position.z-TZ,md=Math.hypot(mdx,mdz);
 doors.forEach(d=>{const dp=Math.hypot(d.cx-px,d.cz-pz),dmn=Math.hypot(d.cx-mon.position.x,d.cz-mon.position.z),t2=(dp<2.4||dmn<2.4)?1:0,po=d.o;
 if(t2&&!d.t){burstAt(.7,1.4,520,5,d.cx,d.cz,1.2);if(dp<=dmn&&hid<0)noise=Math.max(noise,.5)}
 d.t=t2;d.o=Math.max(0,Math.min(1,d.o+(t2?2.2:-1)*dt));d.g.rotation.y=-d.o*1.5;if(po>0&&d.o===0)burstAt(.3,1.2,200,2,d.cx,d.cz,1.2)});
@@ -775,15 +851,15 @@ const spd=2.8*Math.min(1,l)*(wr?1.55:1);
 if(l>.05){const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw),k=spd*dt/Math.max(l,1);const dx=(fx*ay+rx*ax)*k,dz=(fz*ay+rz*ax)*k;
 if(can(px+dx,pz,.4))px+=dx;if(can(px,pz+dz,.4))pz+=dz;step+=spd*dt;if(step>1.5){step=0;burst(.13,wr?.7:.4,170+R()*60,1.2,(R()-.5)*.3)}}
 // IA
-mtimer-=dt;const los=(()=>{if(md>16)return false;for(let i=1;i<md*2;i++){const sx=px+mdx*i/(md*2),sz=pz+mdz*i/(md*2);if(blocked(sx,sz)||dClosed(sx,sz))return false}return true})();
-seen=los&&hid<0;
+mtimer-=dt;const los=(()=>{if(md>16)return false;for(let i=1;i<md*2;i++){const sx=TX+mdx*i/(md*2),sz=TZ+mdz*i/(md*2);if(blocked(sx,sz)||dClosed(sx,sz))return false}return true})();
+seen=los&&TH<0;
 // ruido del jugador: el monstruo va hacia donde lo oye
-const nTarget=hid>=0?0:(wr?.85:.32*Math.min(1,l));noise=Math.max(nTarget,noise-dt*.9);
-if(hid<0&&noise>.12){const hr=noise*24*DIF.n,ef=md*(los?1:1.5);if(ef<hr){nTimer-=dt;if(nTimer<=0){nTimer=.6;if(chase<=0||!los){noiseTgt=[tileOf(px),tileOf(pz)];nWait=0;mtimer=0;tgt=null}}}}
-if(hid<0&&(los||md<5))chase=6*DIF.d;else chase=Math.max(0,chase-dt*(hid>=0?3:1));
+const nTarget=TH>=0?0:(wr?.85:.32*Math.min(1,l));noise=Math.max(nTarget,noise-dt*.9);
+if(TH<0&&noise>.12){const hr=noise*24*DIF.n,ef=md*(los?1:1.5);if(ef<hr){nTimer-=dt;if(nTimer<=0){nTimer=.6;if(chase<=0||!los){noiseTgt=[tileOf(TX),tileOf(TZ)];nWait=0;mtimer=0;tgt=null}}}}
+if(TH<0&&(los||md<5))chase=6*DIF.d;else chase=Math.max(0,chase-dt*(TH>=0?3:1));
 const mt=[tileOf(mon.position.x),tileOf(mon.position.z)];
 if(chase<=0&&noiseTgt&&mt[0]==noiseTgt[0]&&mt[1]==noiseTgt[1]){nWait+=dt;if(nWait>3.2&&hchk<=0){noiseTgt=null;nWait=0;tgt=null;mtimer=0}}
-if(mtimer<=0){mtimer=.35;if(chase>0)mdist=distMap(tileOf(px),tileOf(pz));else if(noiseTgt)mdist=distMap(noiseTgt[0],noiseTgt[1]);else{if(!tgt||(mt[0]==tgt[0]&&mt[1]==tgt[1]))tgt=open[R()*open.length|0];mdist=distMap(tgt[0],tgt[1])}}
+if(mtimer<=0){mtimer=.35;if(chase>0)mdist=distMap(tileOf(TX),tileOf(TZ));else if(noiseTgt)mdist=distMap(noiseTgt[0],noiseTgt[1]);else{if(!tgt||(mt[0]==tgt[0]&&mt[1]==tgt[1]))tgt=open[R()*open.length|0];mdist=distMap(tgt[0],tgt[1])}}
 let moving=false;
 if(mdist){let best=mdist[mt[1]][mt[0]],bx2=mt[0],by2=mt[1];[[1,0],[-1,0],[0,1],[0,-1]].forEach(([a,b])=>{const v=mdist[mt[1]+b]&&mdist[mt[1]+b][mt[0]+a];if(v!==undefined&&v<best){best=v;bx2=mt[0]+a;by2=mt[1]+b}});
 const tx=C(bx2)-mon.position.x,tz=C(by2)-mon.position.z,tl=Math.hypot(tx,tz)||1,ms=(chase>0?(2.2+mi*.22)*DIF.s:noiseTgt?1.9*DIF.s:1.3*DIF.s)*dt*(hchk>0?0:1);
@@ -794,12 +870,12 @@ if(nWait>0&&chase<=0){mon.rotation.y+=dt*.9}else{const ty=Math.atan2(chase>0?-md
 monAnim(t,chase>0,moving);
 if(pbG){pbG.gain.setTargetAtTime(chase>0?3.5:2,A.currentTime,.3);pbF.frequency.setTargetAtTime(los?1500:350,A.currentTime,.25)}
 // linterna con batería
-if(hid<0)bat=Math.max(0,bat-dt*.0045*DIF.b);fkT-=dt;if(fkT<=0){fkT=.05+R()*.12;const pf=Math.max(0,(.3-bat)*1.4)+Math.max(0,1-md/9)*.3;const nf=R()<pf?.05+R()*.3:1;if(nf<1&&fk===1)burst(.05,.15,3000,2);fk=nf}
-fl.intensity=hid>=0?0:2.2*Math.min(1,bat*3.5)*fk;$('bt').style.width=bat*100+'%';$('bt').style.background=bat<.2?'#e03030':'#ffd060';
+if(TH<0)bat=Math.max(0,bat-dt*.0045*DIF.b);fkT-=dt;if(fkT<=0){fkT=.05+R()*.12;const pf=Math.max(0,(.3-bat)*1.4)+Math.max(0,1-md/9)*.3;const nf=R()<pf?.05+R()*.3:1;if(nf<1&&fk===1)burst(.05,.15,3000,2);fk=nf}
+fl.intensity=TH>=0?0:2.2*Math.min(1,bat*3.5)*fk;$('bt').style.width=bat*100+'%';$('bt').style.background=bat<.2?'#e03030':'#ffd060';
 if(bat<.3&&wlvl<1){wlvl=1;toast('La linterna se debilita… busca pilas.',3500)}if(bat<.08&&wlvl<2){wlvl=2;toast('Casi sin batería.',3000)}if(bat>.5)wlvl=0;
 $('ns').style.width=noise*100+'%';$('ns').style.background=noise<.35?'#6ab04c':noise<.65?'#e0b030':'#e03030';
-let nd2=1e9;wards.forEach(w=>nd2=Math.min(nd2,Math.hypot(w.x-px,w.z-pz)));const sh2=hid>=0||nd2<3.3;if(sh2!==hbv){hbv=sh2;$('hidb').style.display=sh2?'block':'none'}
-if(md<1){mon.position.set(px-Math.sin(yaw)*.9,0,pz-Math.cos(yaw)*.9);mon.rotation.y=yaw;scare()}
+let nd2=1e9;wards.forEach(w=>nd2=Math.min(nd2,Math.hypot(w.x-TX,w.z-TZ)));const sh2=TH>=0||nd2<3.3;if(sh2!==hbv){hbv=sh2;$('hidb').style.display=sh2?'block':'none'}
+if(md<1){if(TG){MP.caught()}else{mon.position.set(px-Math.sin(yaw)*.9,0,pz-Math.cos(yaw)*.9);mon.rotation.y=yaw;scare()}}
 // el monstruo revisa el armario
 if(hid>=0){const W=wards[hid],dm=Math.hypot(mon.position.x-W.x,mon.position.z-W.z);hcool-=dt;if(dm<3.4&&hchk<=0&&hcool<=0&&chase<=0)hchk=3.2;
 if(hchk>0){hchk-=dt;if(hchk<=0){hcool=8;if(R()<(hsaw?.6:.25)){hid=-1;hidb.textContent='ESCONDERSE';mon.position.set(px-Math.sin(yaw)*.9,0,pz-Math.cos(yaw)*.9);mon.rotation.y=yaw;scare()}else{noiseTgt=null;nWait=0;tgt=null;mtimer=0;hsaw=false;toast('Se aleja…',2200)}}}}
@@ -831,5 +907,5 @@ else{if(hid>=0){const fy=wards[hid].yaw;yaw=Math.max(fy-.8,Math.min(fy+.8,yaw));
 if(started||cine){cam.getWorldDirection(wd);fl.position.copy(cam.position);fl.target.position.copy(cam.position).add(wd)}
 ren.render(scene,cam)}
 requestAnimationFrame(loop);
-</script><script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+</script><script>if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let rl=0;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl&&typeof menu!=='undefined'&&menu){rl=1;location.reload()}});addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}))}</script>
 </body></html>
